@@ -2,7 +2,6 @@ from fastapi import APIRouter, Depends, HTTPException
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 from app.models.schemas import AIQuerySchema
 from app.api.dependencies import get_token_and_verify, get_user_id
-
 security = HTTPBearer()
 
 ai_router = APIRouter()

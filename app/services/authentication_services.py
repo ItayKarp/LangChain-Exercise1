@@ -7,11 +7,8 @@ from app.core import settings
 import jwt
 
 class AuthenticationServices:
-    def __init__(self, authentication_repository, mongo_client):
+    def __init__(self, authentication_repository):
         self.authentication_repository = authentication_repository
-        self.mongo_client = mongo_client
-        self.db = self.mongo_client["AIChatBots"]
-        self.collection = self.db["exercise_1"]
         self.pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
         self.algorithm = settings.jwt_algorithm
         self.private_key = settings.private_key
@@ -19,20 +16,21 @@ class AuthenticationServices:
 
 
     def register(self, register_body : RegisterDTO):
-        existing_email = self.collection.find_one({"email": register_body.email})
-        if existing_email:
-            raise HTTPException(status_code=status.HTTP_409_CONFLICT,detail= "User already exists")
-
-        existing_username = self.collection.find_one({"username": register_body.username})
-        if existing_username:
-            raise HTTPException(status_code=status.HTTP_409_CONFLICT,detail= "User already exists")
-
+        existing_users = self.authentication_repository.is_user_exist(username=register_body.username, email=register_body.email)
+        if existing_users:
+            raise HTTPException(401, "User Already exists")
         hashed_password = self.pwd_context.hash(register_body.password)
-        mongo_user_id = self.authentication_repository.save_new_user(
-            username= register_body.username,
-            email=register_body.email,
-            password=hashed_password
-        )
+        try:
+            mongo_user_id = self.authentication_repository.save_new_user(
+                username= register_body.username,
+                email=register_body.email,
+                password=hashed_password
+            )
+        except ValueError as e:
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail=e
+            )
         access_token = self.create_access_token(mongo_user_id)
         refresh_token = self.create_refresh_token(mongo_user_id)
         return {
@@ -101,7 +99,7 @@ class AuthenticationServices:
             if not is_valid:
                 raise HTTPException(401, "Token revoked or expired")
 
-            self.authentication_repository.delete_refresh_token(user_id, jti)
+            self.authentication_repository.delete_refresh_token(jti)
             new_access_token = self.create_access_token(user_id)
             new_refresh_token = self.create_refresh_token(user_id)
             return {

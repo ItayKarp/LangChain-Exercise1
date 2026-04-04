@@ -15,3 +15,5 @@ wheels/
 .DS_Store
 certs/*.pem
 !certs/public_key.pem
+
+.idea

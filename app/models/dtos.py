@@ -14,16 +14,13 @@ class RegisterDTO:
         self.password = self.password.strip()
 
         if not self.username:
-            raise HTTPException(401, "Can't leave a blank username")
+            raise ValueError("Can't leave a blank username")
 
         if not self.email:
-            raise HTTPException(401, "Can't leave a blank email")
+            raise ValueError("Can't leave a blank email")
 
         if len(self.password) < 8:
-            raise HTTPException(403, "Password must be longer than 8 characters")
-
-        if not self.email.endswith("@gmail.com"):
-            raise HTTPException(403, "Email must be a valid Gmail address")
+            raise ValueError("Password must be longer than 8 characters")
 
 
 @dataclass
@@ -36,7 +33,7 @@ class LoginDTO:
         self.password = self.password.strip()
 
         if not self.username:
-            raise HTTPException(401, "Can't leave a blank username")
+            raise ValueError("Can't leave a blank username")
 
         if len(self.password) < 8:
-            raise HTTPException(401, "Password must be longer than 8 characters")
+            raise ValueError("Password must be longer than 8 characters")
