@@ -5,15 +5,13 @@ build/
 dist/
 wheels/
 *.egg-info
-
 # Virtual environments
 .venv
-
+#Environment variables
 .env
-
-
 # Ignore python bytecode
 *.py[cod]
-
 # Ignore OS-specific files
 .DS_Store
+certs/*.pem
+!certs/public_key.pem
