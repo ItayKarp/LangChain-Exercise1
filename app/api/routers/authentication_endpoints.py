@@ -1,7 +1,7 @@
 from fastapi import APIRouter,Response, Depends, Cookie, HTTPException, status
 
-from app.models.dtos import LoginDTO, RegisterDTO
-from app.models.schemas import RegisterSchema, LoginSchema
+from app._models.dtos import LoginDTO, RegisterDTO
+from app._models.schemas import RegisterSchema, LoginSchema
 from app.api.dependencies import get_auth_service, rate_limit_login
 from app.services.authentication_services import AuthenticationServices
 

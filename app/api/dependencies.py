@@ -1,13 +1,18 @@
 from fastapi import Depends, HTTPException, status, Request
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
-from app.core.config import mongo_client
-from app.infrastructure.repositories.authentication_repository import AuthenticationRepository
+from app._infrastructure.db.init_mongo import MongoManager
+from app._infrastructure.repositories.authentication_repository import AuthenticationRepository
+from app._infrastructure.repositories.chat_repository import ChatRepository
 from app.services.authentication_services import AuthenticationServices
-from app.core.config import redis_client
+from app._infrastructure.db.init_redis import RedisManager
+import jwt
+from app._core.config import settings
+from app.orchestrator.intent_classifier import IntentClassifier
 
 security = HTTPBearer()
 
-def get_auth_repo() -> AuthenticationRepository:
+
+def get_auth_repo(mongo_client: MongoManager = Depends(MongoManager.get_db)) -> AuthenticationRepository:
     return AuthenticationRepository(mongo_client)
 
 def get_auth_service(
@@ -32,7 +37,13 @@ def get_token_and_verify(credentials: HTTPAuthorizationCredentials = Depends(sec
     return token
 
 def get_user_id(token):
-    user_id = token.get("sub")
+    try:
+        decoded_payload = jwt.decode(token, settings.private_key(), algorithms=[settings.jwt_algorithm])
+    except jwt.ExpiredSignatureError:
+        raise ValueError("The token has expired")
+    except jwt.InvalidTokenError:
+        raise ValueError("Invalid token. The signature might be wrong or the token is malformed.")
+    user_id = decoded_payload.get("sub")
     if not user_id:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
@@ -41,19 +52,42 @@ def get_user_id(token):
     return user_id
 
 
-def rate_limit_login(request:Request):
+async def rate_limit_login(request:Request, redis_client = Depends(RedisManager.get_client)):
     client_ip = request.client.host
-    redis_key = f"rate_limit:login:{client_ip}"
+    try:
+        body = await request.json()
+        email = body.get("email", "").strip().lower()
+    except Exception:
+        email = "unknown_email"
 
-    attempts = redis_client.incr(redis_key)
+    ip_key = f"rate_limit:login:ip:{client_ip}"
+    email_key = f"rate_limit:login:email:{email}" if email != "unknown_email" else None
 
-    if attempts == 1:
-        redis_client.expire(redis_key, 60)
+    pipe = redis_client.pipeline()
 
-    if attempts > 5:
-        ttl = redis_client.ttl(redis_key)
+    pipe.incr(ip_key)
+    if email_key:
+        pipe.incr(email_key)
+
+    results = await pipe.execute()
+
+    ip_attempts = results[0]
+    email_attempts = results[1] if email_key else 0
+
+    if ip_attempts == 1:
+        await redis_client.expire(ip_key, 60)
+    if email_attempts == 1:
+        await redis_client.expire(email_key, 300)
+
+    if email_attempts > 5:
+        ttl = await redis_client.ttl(email_key)
         raise HTTPException(
             status_code=status.HTTP_429_TOO_MANY_REQUESTS,
-            detail=f"Too many login attempts. Please try again in {ttl} seconds.",
+            detail=f"Too many requests from this IP. Please try again in {ttl} seconds",
             headers={"Retry-After": str(ttl)}
         )
+
+
+def get_current_user(credentials: HTTPAuthorizationCredentials = Depends(security)):
+    token = get_token_and_verify(credentials)
+    return get_user_id(token)

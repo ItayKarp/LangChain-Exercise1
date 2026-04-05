@@ -1,9 +1,9 @@
 from datetime import timedelta, datetime, UTC
 import uuid
 from fastapi import HTTPException, status
-from app.models.dtos import RegisterDTO, LoginDTO
+from app._models.dtos import RegisterDTO, LoginDTO
 from passlib.context import CryptContext
-from app.core import settings
+from app._core import settings
 import jwt
 
 class AuthenticationServices:
@@ -11,14 +11,14 @@ class AuthenticationServices:
         self.authentication_repository = authentication_repository
         self.pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
         self.algorithm = settings.jwt_algorithm
-        self.private_key = settings.private_key
-        self.public_key = settings.public_key
+        self.private_key = settings.private_key()
+        self.public_key = settings.public_key()
 
 
     def register(self, register_body : RegisterDTO):
         existing_users = self.authentication_repository.is_user_exist(username=register_body.username, email=register_body.email)
         if existing_users:
-            raise HTTPException(401, "User Already exists")
+            raise HTTPException(status_code=status.HTTP_409_CONFLICT,detail= "User Already exists")
         hashed_password = self.pwd_context.hash(register_body.password)
         try:
             mongo_user_id = self.authentication_repository.save_new_user(
@@ -29,7 +29,7 @@ class AuthenticationServices:
         except ValueError as e:
             raise HTTPException(
                 status_code=status.HTTP_409_CONFLICT,
-                detail=e
+                detail=str(e)
             )
         access_token = self.create_access_token(mongo_user_id)
         refresh_token = self.create_refresh_token(mongo_user_id)
