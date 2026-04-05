@@ -1,6 +1,6 @@
 import os
 import json
-from app._core.config import settings
+from app.core.config import settings
 
 MCP_SERVERS = {
     "tavily": {

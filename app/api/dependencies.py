@@ -1,13 +1,17 @@
 from fastapi import Depends, HTTPException, status, Request
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
-from app._infrastructure.db.init_mongo import MongoManager
-from app._infrastructure.repositories.authentication_repository import AuthenticationRepository
-from app._infrastructure.repositories.chat_repository import ChatRepository
-from app.services.authentication_services import AuthenticationServices
-from app._infrastructure.db.init_redis import RedisManager
-import jwt
-from app._core.config import settings
+
+from app.agents.advanced_agent import AdvancedAgent
+from app.agents.basic_agent import BasicAgent
+from app.infrastructure.db.init_mongo import MongoManager
+from app.infrastructure.repositories.authentication_repository import AuthenticationRepository
+from app.infrastructure.repositories.chat_repository import ChatRepository
+from app.orchestrator.agent_orchestrator import AgentOrchestrator
 from app.orchestrator.intent_classifier import IntentClassifier
+from app.services.authentication_services import AuthenticationServices
+from app.infrastructure.db.init_redis import RedisManager
+import jwt
+from app.core.config import settings
 
 security = HTTPBearer()
 
@@ -38,7 +42,7 @@ def get_token_and_verify(credentials: HTTPAuthorizationCredentials = Depends(sec
 
 def get_user_id(token):
     try:
-        decoded_payload = jwt.decode(token, settings.private_key(), algorithms=[settings.jwt_algorithm])
+        decoded_payload = jwt.decode(token, settings.private_key, algorithms=[settings.jwt_algorithm])
     except jwt.ExpiredSignatureError:
         raise ValueError("The token has expired")
     except jwt.InvalidTokenError:
@@ -80,10 +84,13 @@ async def rate_limit_login(request:Request, redis_client = Depends(RedisManager.
         await redis_client.expire(email_key, 300)
 
     if email_attempts > 5:
+        step = (email_attempts - 6) // 2 + 1
+        penalty = min(300 * (2 ** step), 86400)
+        await redis_client.expire(email_key, penalty)
         ttl = await redis_client.ttl(email_key)
         raise HTTPException(
             status_code=status.HTTP_429_TOO_MANY_REQUESTS,
-            detail=f"Too many requests from this IP. Please try again in {ttl} seconds",
+            detail=f"Too many login attempts. Please try again in {ttl} seconds",
             headers={"Retry-After": str(ttl)}
         )
 
@@ -91,3 +98,13 @@ async def rate_limit_login(request:Request, redis_client = Depends(RedisManager.
 def get_current_user(credentials: HTTPAuthorizationCredentials = Depends(security)):
     token = get_token_and_verify(credentials)
     return get_user_id(token)
+
+
+def get_agent_orchestrator(mongo_client: MongoManager = Depends(MongoManager.get_db), redis_client: RedisManager = Depends(RedisManager.get_client)):
+    chat_repo = ChatRepository(mongo_client=mongo_client, redis_client=redis_client)
+    return AgentOrchestrator(
+        intent_classifier=IntentClassifier(),
+        chat_repo=chat_repo,
+        advanced_agent= AdvancedAgent(),
+        basic_agent= BasicAgent(chat_repo=chat_repo)
+    )

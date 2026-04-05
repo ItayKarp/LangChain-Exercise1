@@ -1,6 +1,6 @@
 from pymongo import MongoClient
 from pymongo.server_api import ServerApi
-from app._core import settings
+from app.core import settings
 from motor.motor_asyncio import AsyncIOMotorClient
 
 

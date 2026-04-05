@@ -1,9 +1,13 @@
-from app._models.schemas import AIQuerySchema
+from starlette.responses import StreamingResponse
+
+from app.models.schemas import AIQuerySchema
 
 class AgentOrchestrator:
-    def __init__(self, intent_classifier, chat_repo):
+    def __init__(self, intent_classifier, chat_repo, advanced_agent, basic_agent):
         self.intent_classifier = intent_classifier
         self.chat_repo = chat_repo
+        self.advanced_agent = advanced_agent
+        self.basic_agent = basic_agent
 
     async def run(self, user_id: str, body: AIQuerySchema):
 
@@ -14,6 +18,8 @@ class AgentOrchestrator:
 
         match mode:
             case "advanced":
-                return AdvancedAgent.run(user_id, chat_id, body.prompt)
+                stream = self.advanced_agent.execute(user_id, chat_id, body.prompt)
             case _:
-                return BasicAgent.run(user_id, chat_id, body.prompt)
+                stream = self.basic_agent.execute(user_id, chat_id, body.prompt)
+
+        return StreamingResponse(stream, media_type="text/plain", headers={"chat_id": str(chat_id)})

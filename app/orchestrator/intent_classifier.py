@@ -1,13 +1,13 @@
 from langchain_core.messages import SystemMessage, HumanMessage
 from langchain_openai import ChatOpenAI
-from app._core.config import settings
+from app.core.config import settings
 
 class IntentClassifier:
     def __init__(self):
         pass
 
     @staticmethod
-    def classify(query: str) -> str:
+    async def classify(query: str) -> str:
         llm = ChatOpenAI(model="gpt-4.1-nano", api_key=settings.openai_api_key)
 
         response = llm.invoke([

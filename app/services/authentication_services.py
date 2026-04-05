@@ -1,9 +1,9 @@
 from datetime import timedelta, datetime, UTC
 import uuid
 from fastapi import HTTPException, status
-from app._models.dtos import RegisterDTO, LoginDTO
+from app.models.dtos import RegisterDTO, LoginDTO
 from passlib.context import CryptContext
-from app._core import settings
+from app.core import settings
 import jwt
 
 class AuthenticationServices:
@@ -11,8 +11,8 @@ class AuthenticationServices:
         self.authentication_repository = authentication_repository
         self.pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
         self.algorithm = settings.jwt_algorithm
-        self.private_key = settings.private_key()
-        self.public_key = settings.public_key()
+        self.private_key = settings.private_key
+        self.public_key = settings.public_key
 
 
     def register(self, register_body : RegisterDTO):

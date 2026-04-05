@@ -1,4 +1,4 @@
-from app._core import settings
+from app.core import settings
 from redis.asyncio import Redis
 
 class RedisManager:
