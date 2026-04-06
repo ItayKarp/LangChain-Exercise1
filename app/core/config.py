@@ -16,6 +16,7 @@ class Settings(BaseSettings):
     jwt_private_key_path: str
     jwt_public_key_path: str
     tavily_api_key: str
+    mem0_api_key: str
 
     model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8")
 

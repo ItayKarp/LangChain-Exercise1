@@ -1,12 +1,21 @@
-import os
-import json
 from app.core.config import settings
 
-MCP_SERVERS = {
-    "tavily": {
-        "type": "mcp",
-        "server_label": "tavily",
-        "server_url":f"https://mcp.tavily.com/mcp/?tavilyApiKey={settings.tavily_api_key}",
-        "require_approval": "never"
+def get_mcp_config():
+    return {
+        "fetch": {
+            "command": "uvx",
+            "args": ["mcp-server-fetch"],
+            "transport": "stdio"
+        },
+        "arxiv": {
+            "command": "uv",
+            "args": ["tool", "run", "arxiv-mcp-server"],
+            "transport": "stdio"
+        },
+        "mem0": {
+            "command": "npx",
+            "args": ["-y", "@mem0/mcp"],
+            "transport": "stdio",
+            "env": {"MEM0_API_KEY": settings.mem0_api_key}
+        }
     }
-}

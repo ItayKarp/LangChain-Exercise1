@@ -12,7 +12,7 @@ from app.services.authentication_services import AuthenticationServices
 from app.infrastructure.db.init_redis import RedisManager
 import jwt
 from app.core.config import settings
-
+from app.tools.registry import get_basic_tools, get_advanced_tools
 security = HTTPBearer()
 
 
@@ -100,11 +100,11 @@ def get_current_user(credentials: HTTPAuthorizationCredentials = Depends(securit
     return get_user_id(token)
 
 
-def get_agent_orchestrator(mongo_client: MongoManager = Depends(MongoManager.get_db), redis_client: RedisManager = Depends(RedisManager.get_client)):
+async def get_agent_orchestrator(request: Request,mongo_client: MongoManager = Depends(MongoManager.get_db), redis_client: RedisManager = Depends(RedisManager.get_client)):
     chat_repo = ChatRepository(mongo_client=mongo_client, redis_client=redis_client)
     return AgentOrchestrator(
         intent_classifier=IntentClassifier(),
         chat_repo=chat_repo,
         advanced_agent= AdvancedAgent(),
-        basic_agent= BasicAgent(chat_repo=chat_repo)
+        basic_agent= BasicAgent(chat_repo=chat_repo, tools=await get_basic_tools(request.client))
     )
