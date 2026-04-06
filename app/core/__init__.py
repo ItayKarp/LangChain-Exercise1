@@ -1,1 +1,1 @@
-from .config import settings, mongo_client, redis_client
+from .config import settings

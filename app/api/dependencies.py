@@ -1,59 +1,50 @@
-from fastapi import Depends, HTTPException, status, Request
-from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
-from app.core.config import mongo_client
-from app.infrastructure.repositories.authentication_repository import AuthenticationRepository
-from app.services.authentication_services import AuthenticationServices
-from app.core.config import redis_client
-
-security = HTTPBearer()
-
-def get_auth_repo() -> AuthenticationRepository:
-    return AuthenticationRepository(mongo_client)
-
-def get_auth_service(
-    repo: AuthenticationRepository = Depends(get_auth_repo)
-) -> AuthenticationServices:
-    return AuthenticationServices(repo)
+from fastapi import Depends, Request
+from app.agents.advanced_agent import AdvancedAgent
+from app.agents.basic_agent import BasicAgent
+from app.infrastructure.db.init_mongo import MongoManager
+from app.infrastructure.repositories.chat_repository import ChatRepository
+from app.orchestrator.agent_orchestrator import AgentOrchestrator
+from app.orchestrator.intent_classifier import IntentClassifier
+from app.infrastructure.db.init_redis import RedisManager
+from app.services.title_service import TitleService
+from app.tools.registry import get_basic_tools, get_advanced_tools
 
 
-def get_token_and_verify(credentials: HTTPAuthorizationCredentials = Depends(security)):
-    if credentials.scheme.lower() != "bearer":
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Invalid authentication scheme"
-        )
-
-    token = credentials.credentials
-    if not token:
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Token missing or invalid"
-        )
-    return token
-
-def get_user_id(token):
-    user_id = token.get("sub")
-    if not user_id:
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Invalid authentication scheme"
-        )
-    return user_id
+async def get_chat_repo(
+        mongo_client: MongoManager = Depends(MongoManager.get_db),
+        redis_client: RedisManager = Depends(RedisManager.get_client)
+):
+    return ChatRepository(
+        mongo_client=mongo_client,
+        redis_client=redis_client
+    )
 
 
-def rate_limit_login(request:Request):
-    client_ip = request.client.host
-    redis_key = f"rate_limit:login:{client_ip}"
 
-    attempts = redis_client.incr(redis_key)
+async def get_title_service(chat_repo = Depends(get_chat_repo)):
+    return TitleService(chat_repo=chat_repo, model = "gpt-5.4-nano")
 
-    if attempts == 1:
-        redis_client.expire(redis_key, 60)
 
-    if attempts > 5:
-        ttl = redis_client.ttl(redis_key)
-        raise HTTPException(
-            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
-            detail=f"Too many login attempts. Please try again in {ttl} seconds.",
-            headers={"Retry-After": str(ttl)}
-        )
+async def get_agent_orchestrator(
+        request: Request,mongo_client: MongoManager = Depends(MongoManager.get_db),
+        redis_client: RedisManager = Depends(RedisManager.get_client),
+        title_service: TitleService = Depends(get_title_service),
+        chat_repo: ChatRepository = Depends(get_chat_repo)
+):
+    mcp_client = request.app.state.mcp_client
+    return AgentOrchestrator(
+        intent_classifier=IntentClassifier(),
+
+        chat_repo=chat_repo,
+
+        advanced_agent= AdvancedAgent(
+            chat_repo=chat_repo,
+            tools=await get_advanced_tools(mcp_client),
+            title_service=title_service),
+
+        basic_agent= BasicAgent(
+            chat_repo=chat_repo,
+            tools=await get_basic_tools(mcp_client),
+            title_service=title_service)
+    )
+

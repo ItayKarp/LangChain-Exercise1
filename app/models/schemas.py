@@ -1,6 +1,7 @@
 from pydantic import BaseModel, EmailStr
 
 class AIQuerySchema(BaseModel):
+    chat_id: str | None = None
     prompt: str
 
 

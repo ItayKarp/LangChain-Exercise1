@@ -15,13 +15,13 @@ class AuthenticationServices:
         self.public_key = settings.public_key
 
 
-    def register(self, register_body : RegisterDTO):
-        existing_users = self.authentication_repository.is_user_exist(username=register_body.username, email=register_body.email)
+    async def register(self, register_body : RegisterDTO):
+        existing_users = await self.authentication_repository.is_user_exist(username=register_body.username, email=register_body.email)
         if existing_users:
-            raise HTTPException(401, "User Already exists")
+            raise HTTPException(status_code=status.HTTP_409_CONFLICT,detail= "User Already exists")
         hashed_password = self.pwd_context.hash(register_body.password)
         try:
-            mongo_user_id = self.authentication_repository.save_new_user(
+            mongo_user_id = await self.authentication_repository.save_new_user(
                 username= register_body.username,
                 email=register_body.email,
                 password=hashed_password
@@ -29,10 +29,10 @@ class AuthenticationServices:
         except ValueError as e:
             raise HTTPException(
                 status_code=status.HTTP_409_CONFLICT,
-                detail=e
+                detail=str(e)
             )
         access_token = self.create_access_token(mongo_user_id)
-        refresh_token = self.create_refresh_token(mongo_user_id)
+        refresh_token = await self.create_refresh_token(mongo_user_id)
         return {
             "access_token": access_token,
             "refresh_token": refresh_token,
@@ -40,8 +40,8 @@ class AuthenticationServices:
         }
 
 
-    def login(self, login_body : LoginDTO):
-        user = self.authentication_repository.get_user_by_username(login_body.username)
+    async def login(self, login_body : LoginDTO):
+        user = await self.authentication_repository.get_user_by_username(login_body.username)
         if not user:
             raise HTTPException(401, "Invalid username or password")
 
@@ -53,7 +53,7 @@ class AuthenticationServices:
         user_id_str = str(user["_id"])
 
         access_token = self.create_access_token(user_id_str)
-        refresh_token = self.create_refresh_token(user_id_str)
+        refresh_token = await self.create_refresh_token(user_id_str)
 
         return {
             "access_token": access_token,
@@ -73,7 +73,7 @@ class AuthenticationServices:
         return jwt.encode(payload, self.private_key, algorithm=self.algorithm)
 
 
-    def create_refresh_token(self, user_id):
+    async def create_refresh_token(self, user_id):
         payload = {
             "sub": str(user_id),
             "exp": datetime.now(UTC) + timedelta(days=7),
@@ -81,11 +81,11 @@ class AuthenticationServices:
             "jti": str(uuid.uuid4()),
             "type": "refresh"
         }
-        self.authentication_repository.save_refresh_token(user_id, payload["jti"], payload["exp"])
+        await self.authentication_repository.save_refresh_token(user_id, payload["jti"], payload["exp"])
         return jwt.encode(payload, self.private_key, self.algorithm)
 
 
-    def refresh_access_token(self, refresh_token: str):
+    async def refresh_access_token(self, refresh_token: str):
         try:
             payload = jwt.decode(refresh_token, self.public_key, algorithms=[self.algorithm])
 
@@ -95,13 +95,13 @@ class AuthenticationServices:
             user_id = payload.get("sub")
             jti = payload.get("jti")
 
-            is_valid = self.authentication_repository.is_refresh_token_valid(user_id, jti)
+            is_valid = await self.authentication_repository.is_refresh_token_valid(user_id, jti)
             if not is_valid:
                 raise HTTPException(401, "Token revoked or expired")
 
-            self.authentication_repository.delete_refresh_token(jti)
+            await self.authentication_repository.delete_refresh_token(jti)
             new_access_token = self.create_access_token(user_id)
-            new_refresh_token = self.create_refresh_token(user_id)
+            new_refresh_token = await self.create_refresh_token(user_id)
             return {
                 "access_token": new_access_token,
                 "refresh_token": new_refresh_token,
