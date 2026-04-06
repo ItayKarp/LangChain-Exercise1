@@ -2,13 +2,13 @@ from fastapi import APIRouter,Response, Depends, Cookie, HTTPException, status
 
 from app.models.dtos import LoginDTO, RegisterDTO
 from app.models.schemas import RegisterSchema, LoginSchema
-from app.api.dependencies import get_auth_service, rate_limit_login
 from app.services.authentication_services import AuthenticationServices
+from app.api.auth_dependencies import get_auth_service, rate_limit_login
 
 auth_router = APIRouter(prefix="/auth")
 
 @auth_router.post("/register")
-def register(
+async def register(
         body: RegisterSchema,
         response: Response,
         auth_service: AuthenticationServices = Depends(get_auth_service)
@@ -20,7 +20,7 @@ def register(
             status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
             detail="Invalid login credentials format or missing required fields."
         )
-    tokens = auth_service.register(dto)
+    tokens = await auth_service.register(dto)
 
     response.set_cookie(
         key="refresh_token",
@@ -34,7 +34,7 @@ def register(
 
 
 @auth_router.post("/login", dependencies=[Depends(rate_limit_login)])
-def login(
+async def login(
         body: LoginSchema,
         response: Response,
         auth_service: AuthenticationServices = Depends(get_auth_service)
@@ -47,7 +47,7 @@ def login(
             detail="Invalid login credentials format or missing required fields."
         )
 
-    tokens =  auth_service.login(dto)
+    tokens = await auth_service.login(dto)
     response.set_cookie(
         key="refresh_token",
         value=tokens["refresh_token"],
@@ -59,7 +59,7 @@ def login(
     return {"access_token": tokens["access_token"], "token_type": "bearer"}
 
 @auth_router.post("/refresh")
-def refresh(
+async def refresh(
         response: Response,
         refresh_token: str = Cookie(None),
         auth_service: AuthenticationServices = Depends(get_auth_service)
@@ -70,7 +70,7 @@ def refresh(
             detail="Refresh token missing"
         )
 
-    tokens = auth_service.refresh_access_token(refresh_token)
+    tokens = await auth_service.refresh_access_token(refresh_token)
 
     response.set_cookie(
         key="refresh_token",

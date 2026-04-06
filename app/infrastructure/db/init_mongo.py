@@ -17,4 +17,4 @@ class MongoManager:
 
     @classmethod
     def get_db(cls):
-        return cls._client[settings.mongodb_name]
+        return cls._client["AIChatBots"]

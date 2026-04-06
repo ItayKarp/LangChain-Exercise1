@@ -10,10 +10,10 @@ from app.core.mcp_config import get_mcp_config
 async def lifespan(app: FastAPI):
     await MongoManager.init()
     await RedisManager.init()
-    async with MultiServerMCPClient(get_mcp_config()) as client:
-        app.state.mcp_client = client
+    client = MultiServerMCPClient(get_mcp_config())
+    app.state.mcp_client = client
 
-        yield
+    yield
 
     await MongoManager.close()
     await RedisManager.close()

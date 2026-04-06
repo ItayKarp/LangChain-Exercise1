@@ -21,6 +21,7 @@ class ChatRepository:
                         "_id": chat_id,
                         "created_at": datetime.now(UTC),
                         "updated_at": datetime.now(UTC),
+                        "title": None,
                         "messages" : []
                     }
             }}
@@ -52,7 +53,7 @@ class ChatRepository:
 
     async def get_messages(self, chat_id, user_id):
         key = f"chat:{chat_id}:messages"
-        cached = await self.redis_client.lrange(key, 0, -1)
+        cached = await self.redis_client.lrange(key, -5, -1)
         if cached:
             return [json.loads(msg) for msg in cached]
 
@@ -60,7 +61,7 @@ class ChatRepository:
             {"_id": ObjectId(user_id), "chats._id": ObjectId(chat_id)},
             {"chats.$": 1}
         )
-        messages = result["chats"][0]["messages"]
+        messages = result["chats"][0]["messages"][-5:]
         for msg in messages:
             serialized = json.dumps({
                 "role": msg["role"],
@@ -72,3 +73,36 @@ class ChatRepository:
         await self.redis_client.expire(key, 3600)
 
         return messages
+
+    async def get_chats(self, user_id):
+        result = await self.mongo_collection.find_one(
+            {"_id": ObjectId(user_id)},
+            {"chats._id": 1, "chats.title": 1, "_id": 0}
+        )
+        if not result:
+            return []
+        return [
+            {"chat_id": str(chat["_id"]), "title": chat.get("title")}
+            for chat in result.get("chats", [])
+        ]
+
+    async def has_title(self, chat_id, user_id):
+        result = await self.mongo_collection.find_one(
+            {
+                "_id":ObjectId(user_id),
+                "chats": {
+                    "$elemMatch": {
+                        "_id": ObjectId(chat_id),
+                        "title": None
+                    }
+                }
+            }
+        )
+        return result is None
+
+    async def save_title(self, chat_id, user_id, title):
+        return await self.mongo_collection.update_one(
+            {"_id": ObjectId(user_id)},
+            {"$set": {"chats.$[chat].title": title}},
+            array_filters=[{"chat._id": ObjectId(chat_id)}]
+        )

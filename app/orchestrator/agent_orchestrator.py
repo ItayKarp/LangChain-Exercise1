@@ -18,8 +18,8 @@ class AgentOrchestrator:
 
         match mode:
             case "advanced":
-                stream = self.advanced_agent.execute(user_id, chat_id, body.prompt)
+                stream = self.advanced_agent.execute(query=body.prompt,user_id=user_id,chat_id= chat_id)
             case _:
-                stream = self.basic_agent.execute(user_id, chat_id, body.prompt)
+                stream = self.basic_agent.execute(query=body.prompt,user_id=user_id,chat_id= chat_id)
 
-        return StreamingResponse(stream, media_type="text/plain", headers={"chat_id": str(chat_id)})
+        return StreamingResponse(stream, media_type="text/event-stream", headers={"X_Chat_Id": str(chat_id)})

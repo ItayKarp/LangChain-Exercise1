@@ -4,13 +4,10 @@ from app.core.config import settings
 
 class IntentClassifier:
     def __init__(self):
-        pass
+        self.llm = ChatOpenAI(model="gpt-4.1-nano", api_key=settings.openai_api_key)
 
-    @staticmethod
-    async def classify(query: str) -> str:
-        llm = ChatOpenAI(model="gpt-4.1-nano", api_key=settings.openai_api_key)
-
-        response = llm.invoke([
+    async def classify(self, query: str) -> str:
+        response = await self.llm.ainvoke([
             SystemMessage(content="""You are a routing classifier. Classify the user's message as either "basic" or "advanced".                                                                                                                                                                                             
                                                                                                                                                                                                                                                                                          
   Route to "basic" if the query:                                                                                                                                                                                                                                                         

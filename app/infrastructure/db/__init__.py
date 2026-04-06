@@ -1,2 +1,2 @@
-from .init_mongo import init_mongo
-from .init_redis import init_redis
+from .init_mongo import MongoManager
+from .init_redis import RedisManager

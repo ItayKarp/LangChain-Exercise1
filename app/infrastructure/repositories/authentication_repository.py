@@ -10,8 +10,8 @@ class AuthenticationRepository:
         self.users_collection = self.db["exercise_1"]
 
 
-    def save_refresh_token(self, user_id, jwt_id, expiration_time):
-        self.refresh_tokens_collection.update_one(
+    async def save_refresh_token(self, user_id, jwt_id, expiration_time):
+        await self.refresh_tokens_collection.update_one(
             {"_id": jwt_id},
             {"$set": {
                 "user_id": str(user_id),
@@ -20,9 +20,9 @@ class AuthenticationRepository:
             upsert=True
         )
 
-    def save_new_user(self, username, email, password):
+    async def save_new_user(self, username, email, password):
         try:
-            response = self.users_collection.insert_one({
+            response = await self.users_collection.insert_one({
                 "_id": ObjectId(),
                 "username":username,
                 "email":email,
@@ -34,8 +34,8 @@ class AuthenticationRepository:
         return str(response.inserted_id)
 
 
-    def is_refresh_token_valid(self, user_id, jwt_id):
-        token_document = self.refresh_tokens_collection.find_one({
+    async def is_refresh_token_valid(self, user_id, jwt_id):
+        token_document = await self.refresh_tokens_collection.find_one({
             "_id": jwt_id,
             "user_id": user_id
         })
@@ -43,21 +43,21 @@ class AuthenticationRepository:
         return token_document is not None
 
 
-    def get_user_by_username(self, username):
-        return self.users_collection.find_one({"username": username})
+    async def get_user_by_username(self, username):
+        return await self.users_collection.find_one({"username": username})
 
 
-    def is_user_exist(self, username, email):
-        existing_email = self.users_collection.find_one({"email": email})
+    async def is_user_exist(self, username, email):
+        existing_email = await self.users_collection.find_one({"email": email})
         if existing_email:
             return True
 
-        existing_username = self.users_collection.find_one({"username": username})
+        existing_username = await self.users_collection.find_one({"username": username})
         if existing_username:
             return True
 
         return False
 
 
-    def delete_refresh_token(self, jwt_id):
-        return self.refresh_tokens_collection.delete_one({"_id": jwt_id})
+    async def delete_refresh_token(self, jwt_id):
+        return await self.refresh_tokens_collection.delete_one({"_id": jwt_id})
