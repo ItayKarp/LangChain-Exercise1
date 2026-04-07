@@ -127,7 +127,7 @@ class ChatRepository:
                 "role": msg["role"],
                 "content": msg["content"],
                 "sent_at": msg["sent_at"].isoformat(),
-                "thoughts": msg["thoughts"]
+                "thoughts": msg.get("thoughts")
             }
             messages.append(serialized)
             await self.redis_client.rpush(key, json.dumps(serialized))
@@ -135,3 +135,11 @@ class ChatRepository:
         await self.redis_client.expire(key, 3600)
 
         return {"title": chat["title"], "messages": messages}
+
+    async def delete_chat(self, chat_id, user_id):
+        await self.redis_client.delete(self.redis_key(chat_id))
+        result = await self.mongo_collection.update_one(
+            {"_id": ObjectId(user_id)},
+            {"$pull": {"chats": {"_id": ObjectId(chat_id)}}}
+        )
+        return result.modified_count > 0
