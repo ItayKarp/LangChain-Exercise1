@@ -12,6 +12,8 @@ async def lifespan(app: FastAPI):
     await RedisManager.init()
     client = MultiServerMCPClient(get_mcp_config())
     app.state.mcp_client = client
+    app.state.basic_tools = await client.get_tools()
+    app.state.advanced_tools = await client.get_tools()
 
     yield
 

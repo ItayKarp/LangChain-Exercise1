@@ -1,3 +1,5 @@
+from typing import Callable, Dict
+
 from starlette.responses import StreamingResponse
 
 from app.models.schemas import AIQuerySchema
@@ -12,14 +14,14 @@ class AgentOrchestrator:
     async def run(self, user_id: str, body: AIQuerySchema):
 
         chat_id = await self.chat_repo.create_chat(user_id) if not body.chat_id else body.chat_id
-        await self.chat_repo.save_message(user_id=user_id, chat_id=chat_id, role="user", message=body.prompt)
 
         mode = await self.intent_classifier.classify(body.prompt)
 
-        match mode:
-            case "advanced":
-                stream = self.advanced_agent.execute(query=body.prompt,user_id=user_id,chat_id= chat_id)
-            case _:
-                stream = self.basic_agent.execute(query=body.prompt,user_id=user_id,chat_id= chat_id)
+        modes: Dict[str, Callable] = {
+            "advanced" : self.advanced_agent.execute,
+            "basic" : self.basic_agent.execute
+        }
+
+        stream = modes.get(mode)(body.prompt, user_id, chat_id)
 
         return StreamingResponse(stream, media_type="text/event-stream", headers={"X_Chat_Id": str(chat_id)})

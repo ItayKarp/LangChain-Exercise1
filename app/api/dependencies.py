@@ -26,12 +26,15 @@ async def get_title_service(chat_repo = Depends(get_chat_repo)):
 
 
 async def get_agent_orchestrator(
-        request: Request,mongo_client: MongoManager = Depends(MongoManager.get_db),
+        request: Request,
+        mongo_client: MongoManager = Depends(MongoManager.get_db),
         redis_client: RedisManager = Depends(RedisManager.get_client),
         title_service: TitleService = Depends(get_title_service),
         chat_repo: ChatRepository = Depends(get_chat_repo)
 ):
-    mcp_client = request.app.state.mcp_client
+    basic_tools = request.app.state.basic_tools
+    advanced_tools = request.app.state.advanced_tools
+
     return AgentOrchestrator(
         intent_classifier=IntentClassifier(),
 
@@ -39,12 +42,12 @@ async def get_agent_orchestrator(
 
         advanced_agent= AdvancedAgent(
             chat_repo=chat_repo,
-            tools=await get_advanced_tools(mcp_client),
+            tools=advanced_tools,
             title_service=title_service),
 
         basic_agent= BasicAgent(
             chat_repo=chat_repo,
-            tools=await get_basic_tools(mcp_client),
+            tools=basic_tools,
             title_service=title_service)
     )
 

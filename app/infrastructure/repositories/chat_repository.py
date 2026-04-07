@@ -10,6 +10,7 @@ class ChatRepository:
         self.redis_client = redis_client
         self.mongo_db = self.mongo_client["AIChatBots"]
         self.mongo_collection = self.mongo_db["exercise_1"]
+        self.redis_key = lambda chat_id: f"chat:{chat_id}:messages"
 
     async def create_chat(self, user_id):
         chat_id = ObjectId()
@@ -28,7 +29,7 @@ class ChatRepository:
         )
         return str(chat_id)
 
-    async def save_message(self, role, message, user_id, chat_id):
+    async def save_message(self, role, message, user_id, chat_id, thoughts= None):
         await self.mongo_collection.update_one(
             {"_id": ObjectId(user_id)},
             {
@@ -36,7 +37,8 @@ class ChatRepository:
                     "_id": ObjectId(),
                     "role": role,
                     "content": message,
-                    "sent_at": datetime.now(UTC)
+                    "sent_at": datetime.now(UTC),
+                    "thoughts": thoughts
                 }},
                 "$set": {"chats.$[chat].updated_at": datetime.now(UTC)}
             },
@@ -45,15 +47,17 @@ class ChatRepository:
         message_data = json.dumps({
             "role": role,
             "content": message,
-            "sent_at": datetime.now(UTC).isoformat()
+            "sent_at": datetime.now(UTC).isoformat(),
+            "thoughts": thoughts
         })
+        key = self.redis_key(chat_id)
+        await self.redis_client.rpush(key, message_data)
+        await self.redis_client.expire(key, 3600)
 
-        await self.redis_client.rpush(f"chat:{chat_id}:messages", message_data)
-        await self.redis_client.expire(f"chat:{chat_id}:messages", 3600)
 
-    async def get_messages(self, chat_id, user_id):
-        key = f"chat:{chat_id}:messages"
-        cached = await self.redis_client.lrange(key, -5, -1)
+    async def get_five_messages(self, chat_id, user_id):
+        key = self.redis_key(chat_id)
+        cached = await self.redis_client.lrange(self.redis_key(chat_id), -5, -1)
         if cached:
             return [json.loads(msg) for msg in cached]
 
@@ -106,3 +110,28 @@ class ChatRepository:
             {"$set": {"chats.$[chat].title": title}},
             array_filters=[{"chat._id": ObjectId(chat_id)}]
         )
+
+    async def get_chat(self, chat_id, user_id):
+        result = await self.mongo_collection.find_one(
+            {"_id": ObjectId(user_id), "chats._id": ObjectId(chat_id)},
+            {"chats.$": 1}
+        )
+        if not result:
+            return None
+
+        chat = result["chats"][0]
+        key = self.redis_key(chat_id)
+        messages = []
+        for msg in chat["messages"]:
+            serialized = {
+                "role": msg["role"],
+                "content": msg["content"],
+                "sent_at": msg["sent_at"].isoformat(),
+                "thoughts": msg["thoughts"]
+            }
+            messages.append(serialized)
+            await self.redis_client.rpush(key, json.dumps(serialized))
+
+        await self.redis_client.expire(key, 3600)
+
+        return {"title": chat["title"], "messages": messages}
