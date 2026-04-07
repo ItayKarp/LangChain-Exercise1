@@ -13,6 +13,7 @@ class AdvancedAgent(BaseClass):
 
     async def execute(self, query: str, user_id, chat_id):
         chat_history = await self.get_compatible_history(chat_id=chat_id, user_id=user_id)
+        await self.chat_repo.save_message(user_id=user_id, chat_id=chat_id, role="user", message=query)
 
         system = SystemMessage(
             content=f"You are an advanced AI assistant. You are professional, precise, and thorough in your responses. "
@@ -23,6 +24,7 @@ class AdvancedAgent(BaseClass):
                     f"3. Do NOT save: sensitive data, passwords, financial details, or one-off information unlikely to be relevant again. "
                     f"4. Before saving, check if a similar memory already exists to avoid duplicates. "
                     f"5. Always use memories to personalize and improve the quality of your responses. "
+                    f"6. Always use '{user_id}' as the user_id parameter when calling any memory tool (search-memories, add-memory)."
                     f"You are currently assisting user {user_id}.")
 
         async for chunk in self._stream(llm=self.llm, system=system, chat_history=chat_history, query=query, user_id=user_id, chat_id=chat_id):

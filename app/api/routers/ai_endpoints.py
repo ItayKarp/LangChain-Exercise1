@@ -17,9 +17,3 @@ async def ai_query(
 ) -> StreamingResponse:
     return await agent_orchestrator.run(user_id, body)
 
-@ai_router.get("/chats")
-async def get_chats(
-        user_id: str = Depends(get_current_user),
-        chat_repo = Depends(get_chat_repo)
-):
-    return await chat_repo.get_chats(user_id)

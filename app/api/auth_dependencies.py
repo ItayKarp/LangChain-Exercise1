@@ -35,7 +35,7 @@ def get_token_and_verify(credentials: HTTPAuthorizationCredentials = Depends(sec
 
 def get_user_id(token):
     try:
-        decoded_payload = jwt.decode(token, settings.private_key, algorithms=[settings.jwt_algorithm])
+        decoded_payload = jwt.decode(token, settings.public_key, algorithms=[settings.jwt_algorithm])
     except jwt.ExpiredSignatureError:
         raise ValueError("The token has expired")
     except jwt.InvalidTokenError:
@@ -89,4 +89,10 @@ async def rate_limit_login(request:Request, redis_client = Depends(RedisManager.
 
 def get_current_user(credentials: HTTPAuthorizationCredentials = Depends(security)):
     token = get_token_and_verify(credentials)
-    return get_user_id(token)
+    try:
+        return get_user_id(token)
+    except ValueError as e:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail=str(e),
+        )
